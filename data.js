@@ -370,7 +370,7 @@
     if (fullUnderwear.has(item.name)) item.covers = ['undergarmentBottom'];
   }
 
-  // Canonical draft types appended after the original 150 foundation IDs.
+  // Canonical undergarment types appended after the original 150 foundation IDs.
   const addFoundation = (slot, presentations, names, covers = false) => names.split('|').forEach(name => {
     const item = {id: `undergarments-${items.length}`, name, slot, occasions: ['all'], presentations: presentations.split(' '), material: '', collections: [], undergarmentCategory: 'modern'};
     if (covers) item.covers = ['undergarmentBottom'];

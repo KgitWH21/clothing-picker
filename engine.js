@@ -3,16 +3,16 @@
   const C = root.ConditionData || require('./conditions.js');
   const W = root.WeaponData || require('./weapons.js');
   const WC = root.WeaponConditionData || require('./weapon-conditions.js');
-  const Details = root.DetailData || require('./details.js');
+  const F = root.FabricData || require('./fabrics.js');
   const foundationSlots=['undergarmentTop','undergarmentBottom','hosiery'];
   const slots = [ ['hairstyle','Hairstyle',0], ['headwear','Headwear',65], ['facewear','Facewear',65], ['top','Top',0], ['bottom','Bottom',0], ['onepiece','One-piece garment',0], ['undergarmentTop','Undergarment top',10], ['undergarmentBottom','Undergarment bottom',10], ['hosiery','Hosiery',10], ['outerwear','Outerwear',50], ['ears','Ear jewelry',70], ['neck','Neck jewelry',65], ['hands','Wrist / hand jewelry',60], ['gloves','Gloves / handwear',75], ['waist','Waist accessories',55], ['carried','Carried accessories',50], ['footwear','Footwear',0], ['weapon','Weapon / advantage',20] ];
-  const emptyPicks = () => Object.fromEntries(Details.pickSlots.map(([id])=>[id,null]));
-  function initial() {return {version:6,settings:{collection:'all',occasion:'casual',presentation:'any',mode:'coordinated',structure:'auto',undergarmentCategory:'all',onepieceChance:25,color:false,condition:true,omitEmpty:true,weapons:false,weaponMode:'physical',era:'any'}, results:{}, locks:{}, pickLocks:{}, picks:emptyPicks(), chances:Object.fromEntries(slots.map(([id,,p])=>[id,p])), structure:'separates'};}
+  function initial() {return {version:7,settings:{collection:'all',occasion:'casual',presentation:'any',mode:'coordinated',structure:'auto',undergarmentCategory:'all',onepieceChance:25,color:false,condition:true,omitEmpty:true,weapons:false,weaponMode:'physical',era:'any'}, results:{}, locks:{}, chances:Object.fromEntries(slots.map(([id,,p])=>[id,p])), structure:'separates'};}
   const empty = slot => ({text:slot==='hairstyle'?'Unspecified':'None',empty:true,conflictSlots:[]});
   const covered = () => ({text:'Covered by one-piece',empty:true,covered:true});
   const underwearCovered = () => ({text:'Included in undergarment top / set',empty:true,covered:true,coveredBy:'undergarmentTop',conflictSlots:[]});
   const coversUnderwear = result => !!result&&!result.empty&&!!D.items.find(i=>i.id===result.id)?.covers?.includes('undergarmentBottom');
   const choose = (pool, rng) => pool[Math.min(pool.length-1,Math.floor(rng()*pool.length))];
+  const usesFabric = slot => slot!=='hairstyle'&&slot!=='weapon';
   function pool(slot, settings) {
     if(slot==='weapon') return [...(settings.weaponMode!=='metaphorical'?W.physical:[]),...(settings.weaponMode!=='physical'?W.metaphorical:[])].filter(i=>settings.era==='any'||i.eras.includes(settings.era));
     return D.items.filter(i=>i.slot===slot && (!['undergarmentTop','undergarmentBottom'].includes(slot)||!settings.undergarmentCategory||settings.undergarmentCategory==='all'||i.undergarmentCategory===settings.undergarmentCategory) && (slot==='hairstyle'||!settings.collection||settings.collection==='all'||i.collections?.includes(settings.collection)) && (settings.mode==='wildcard'||i.occasions.includes('all')||i.occasions.includes(settings.occasion)) && (settings.presentation==='any'||i.presentations.includes('shared')||i.presentations.includes(settings.presentation)));
@@ -30,6 +30,12 @@
     const condition=options.find(c=>c.id===id);
     return baseText+(condition?' — '+condition.label.toLowerCase():'');
   }
+  function composeText(baseText, condition, fabric, options) {
+    const text=conditionText(baseText,condition,options);
+    const chosen=F.find(fabric);
+    if(!chosen) return text;
+    return text+(condition?', ':' — ')+chosen.label.toLowerCase();
+  }
   function conditionOptions(result) {
     if(!result||result.empty) return [];
     const weapon=[...W.physical,...W.metaphorical].find(i=>i.id===result.id);
@@ -43,10 +49,21 @@
     if(id!==null&&!options.some(c=>c.id===id)) return {state:current,error:'That condition does not fit this item.'};
     const state=JSON.parse(JSON.stringify(current));
     const r=state.results[slot];
-    // Old saved results had only a rendered text. Remove their known wear prefix
-    // only when the user explicitly edits the condition; preserve their color.
     r.baseText=r.baseText||(slot==='weapon'?r.text:r.text.replace(/^(faded|freshly pressed|well-kept|mended|frayed|worn|polished|scuffed) /i,''));
-    r.condition=id;r.text=conditionText(r.baseText,id,options);
+    r.condition=id;r.text=composeText(r.baseText,id,r.fabric,options);
+    return {state,error:''};
+  }
+  function setFabric(current, slot, id) {
+    if(!usesFabric(slot)) return {state:current,error:'This slot has no fabric.'};
+    const result=current.results[slot];
+    if(current.locks[slot]) return {state:current,error:'Unlock this item before changing its fabric.'};
+    if(!result||result.empty||result.covered||result.reserved) return {state:current,error:'This slot has no item for fabric.'};
+    if(id&&!F.find(id)) return {state:current,error:'That fabric is not available.'};
+    const state=JSON.parse(JSON.stringify(current));
+    const r=state.results[slot];
+    r.baseText=r.baseText||r.text.replace(/^(faded|freshly pressed|well-kept|mended|frayed|worn|polished|scuffed) /i,'');
+    if(id) r.fabric=F.find(id).id; else delete r.fabric;
+    r.text=composeText(r.baseText,r.condition,r.fabric,conditionOptions(r));
     return {state,error:''};
   }
   function pick(slot,state,rng) {
@@ -59,7 +76,7 @@
     const baseText=describe(item,state.settings,rng);
     const conditions=item.kind?WC.options(item):C.options(item);
     const condition=state.settings.condition&&conditions.length?choose(conditions,rng).id:null;
-    return {id:item.id,baseText,condition,text:conditionText(baseText,condition,conditions),empty:false,conflictSlots:item.conflictSlots||[]};
+    return {id:item.id,baseText,condition,text:composeText(baseText,condition,null,conditions),empty:false,conflictSlots:item.conflictSlots||[]};
   }
   function rollUnderwear(state,target,rng) {
     if(target==='undergarmentBottom'&&coversUnderwear(state.results.undergarmentTop)) return 'Undergarment bottom is included in the top / set. Reroll the undergarment top first.';
@@ -118,7 +135,6 @@
       }
     }
     if(!target) {const error=rollUnderwear(state,null,rng);if(error) return {state:current,error};}
-    if(!target) {randomizePicks(state,rng,true);applyPicks(state,rng);}
     if(s.weapons && (!target||target==='weapon')&&!state.locks.weapon) state.results.weapon=pick('weapon',state,rng);
     const reserved=s.weapons ? state.results.weapon?.conflictSlots||[] : [];
     for(const [slot] of slots) {
@@ -127,53 +143,6 @@
       else if(!target||target===slot||state.results[slot]?.reserved) state.results[slot]=pick(slot,state,rng);
     }
     return {state,error:''};
-  }
-  function pickLabel(state, key) {
-    const option=Details.find(state.picks?.[key]);
-    return option?option.label:'None';
-  }
-  function detailLines(state) {
-    return Details.pickSlots.filter(([key])=>state.picks?.[key]||!state.settings.omitEmpty).map(([key,label])=>`${label}: ${pickLabel(state,key)}`);
-  }
-  function summaryText(state) {
-    const chosen=Details.pickSlots.filter(([key])=>state.picks?.[key]).map(([key,label])=>`${label}: ${pickLabel(state,key)}`);
-    return chosen.length?chosen.join(' · '):'No details selected.';
-  }
-  function syncPicks(state) {
-    for(const [key] of Details.pickSlots) {
-      const option=Details.find(state.picks[key]);
-      if(state.picks[key]&&(!option||!Details.matches(option,state.settings.presentation))) {
-        state.picks[key]=null;state.pickLocks[key]=false;
-      }
-    }
-    return state;
-  }
-  function setPick(current, key, id) {
-    if(!Details.pickSlots.some(([slot])=>slot===key)) return {state:current,error:'Unknown detail.'};
-    const state=JSON.parse(JSON.stringify(current));
-    if(!id) {state.picks[key]=null;state.pickLocks[key]=false;return {state,error:''};}
-    const option=Details.find(id);
-    if(!option||!Details.options(key,state.settings.presentation).some(item=>item.id===id)) return {state:current,error:'That detail does not match the current gender.'};
-    state.picks[key]=id;state.pickLocks[key]=true;
-    applyPicks(state);
-    return {state,error:''};
-  }
-  function randomizePicks(state, rng=Math.random, onlyUnlocked=true) {
-    if(!state.picks) state.picks=emptyPicks();
-    if(!state.pickLocks) state.pickLocks={};
-    for(const [key] of Details.pickSlots) {
-      if(onlyUnlocked&&state.pickLocks[key]) continue;
-      const options=Details.options(key,state.settings.presentation);
-      state.picks[key]=options.length?choose(options,rng).id:null;
-    }
-    applyPicks(state,rng);
-    return state;
-  }
-  function mappedItem(state, key) {
-    const option=Details.find(state.picks?.[key]);
-    if(!option?.item) return null;
-    const item=D.items.find(entry=>entry.name===option.item);
-    return item?pool(item.slot,state.settings).find(entry=>entry.id===item.id)||null:null;
   }
   function itemFits(state, slot) {
     const result=state.results[slot];
@@ -184,33 +153,12 @@
     return presentation==='any'||item.presentations.includes('shared')||item.presentations.includes(presentation);
   }
   function syncPresentation(state, rng=Math.random) {
-    syncPicks(state);
-    for(const slot of ['top','bottom','onepiece','undergarmentTop','undergarmentBottom','hosiery']) {
+    for(const slot of ['hairstyle','headwear','facewear','top','bottom','onepiece','undergarmentTop','undergarmentBottom','hosiery','outerwear','ears','neck','hands','gloves','waist','carried','footwear']) {
       if(!state.locks[slot]&&!itemFits(state,slot)) state.results[slot]=pick(slot,state,rng);
     }
     if(coversUnderwear(state.results.undergarmentTop)&&!state.locks.undergarmentBottom) state.results.undergarmentBottom=underwearCovered();
     else if(state.results.undergarmentBottom?.coveredBy==='undergarmentTop'&&!coversUnderwear(state.results.undergarmentTop)&&!state.locks.undergarmentBottom) state.results.undergarmentBottom=pick('undergarmentBottom',state,rng);
-    applyPicks(state,rng);
-    return state;
-  }
-  function applyPicks(state, rng=Math.random) {
-    const bra=mappedItem(state,'bra');
-    const base=mappedItem(state,'baseLayer');
-    const top=bra||(base?.slot==='undergarmentTop'?base:null);
-    if(top&&!state.locks.undergarmentTop) {
-      const outcome=selectItem(state,'undergarmentTop',top.id,rng);
-      if(!outcome.error) Object.assign(state,outcome.state);
-    }
-    const bottom=mappedItem(state,'underwear')||(base?.slot==='undergarmentBottom'?base:null);
-    if(bottom&&!state.locks.undergarmentBottom&&!coversUnderwear(state.results.undergarmentTop)) {
-      const outcome=selectItem(state,'undergarmentBottom',bottom.id,rng);
-      if(!outcome.error) Object.assign(state,outcome.state);
-    }
-    return state;
-  }
-  function resetPicks(current) {
-    const state=JSON.parse(JSON.stringify(current));
-    state.picks=emptyPicks();state.pickLocks={};
+    if(state.structure==='onepiece') {state.results.top=covered();state.results.bottom=covered();}
     return state;
   }
   function selectItem(current, slot, itemId, rng=Math.random) {
@@ -222,10 +170,12 @@
     const item=pool(slot,current.settings).find(entry=>entry.id===itemId);
     if(!item) return {state:current,error:'That garment does not match the current filters.'};
     const state=JSON.parse(JSON.stringify(current));
+    const keptFabric=usesFabric(slot)?(F.find(state.results[slot]?.fabric)?.id||null):null;
     const baseText=describe(item,state.settings,rng);
-    const conditions=C.options(item);
+    const conditions=item.kind?WC.options(item):C.options(item);
     const condition=state.settings.condition&&conditions.length?choose(conditions,rng).id:null;
-    state.results[slot]={id:item.id,baseText,condition,text:conditionText(baseText,condition,conditions),empty:false,conflictSlots:item.conflictSlots||[]};
+    state.results[slot]={id:item.id,baseText,condition,text:composeText(baseText,condition,keptFabric,conditions),empty:false,conflictSlots:item.conflictSlots||[]};
+    if(keptFabric) state.results[slot].fabric=keptFabric;
     if(slot==='onepiece') {state.structure='onepiece';state.results.top=covered();state.results.bottom=covered();state.locks.top=false;state.locks.bottom=false;}
     if(slot==='top'||slot==='bottom') {state.structure='separates';if(!state.locks.onepiece) state.results.onepiece=empty('onepiece');}
     if(slot==='undergarmentTop') {
@@ -237,9 +187,7 @@
     return {state,error:''};
   }
   function copyText(state) {
-    const details=detailLines(state);
-    const outfit=slots.filter(([id])=>id!=='weapon'||state.settings.weapons).filter(([id])=>state.results[id]&&(!state.settings.omitEmpty||!state.results[id].empty)).map(([id,label])=>`${label}: ${state.results[id].text}`);
-    return [...details,...outfit].join('\n');
+    return slots.filter(([id])=>id!=='weapon'||state.settings.weapons).filter(([id])=>state.results[id]&&(!state.settings.omitEmpty||!state.results[id].empty)).map(([id,label])=>`${label}: ${state.results[id].text}`).join('\n');
   }
   function restore(raw) {
     const base=initial();
@@ -253,13 +201,7 @@
       // Enable the requested default once for older saves; later opt-outs persist.
       if(!Number.isInteger(saved.version)||saved.version<2) base.settings.condition=true;
       const results={...saved.results},locks={...saved.locks},chances={...saved.chances};
-      base.picks=emptyPicks();base.pickLocks={};
-      for(const [key] of Details.pickSlots) {
-        const id=saved.picks?.[key];
-        if(typeof id==='string'&&Details.find(id)) base.picks[key]=id;
-        base.pickLocks[key]=!!saved.pickLocks?.[key]&&!!base.picks[key];
-      }
-      syncPicks(base);
+      const migratedFabric=F.find(saved.picks?.fabric)?.id||null;
       // Preserve the old single-row selection, its lock, and its chosen odds.
       const legacy=results.undergarments;
       let legacyChance=chances.undergarments;
@@ -273,7 +215,17 @@
       for(const [id] of slots) {
         if(Number.isFinite(chances[id])) base.chances[id]=Math.min(100,Math.max(0,chances[id]));
         const r=results[id];
-        if(r&&typeof r.text==='string'&&r.text.length<500) base.results[id]={...r,empty:!!r.empty,conflictSlots:Array.isArray(r.conflictSlots)?r.conflictSlots.filter(k=>slots.some(x=>x[0]===k)):[]};
+        if(r&&typeof r.text==='string'&&r.text.length<500) {
+          const next={...r,empty:!!r.empty,conflictSlots:Array.isArray(r.conflictSlots)?r.conflictSlots.filter(k=>slots.some(x=>x[0]===k)):[]};
+          if(usesFabric(id)&&!next.empty&&!next.covered&&!next.reserved) {
+            const fabric=F.find(next.fabric)?.id||migratedFabric||null;
+            if(fabric) {
+              next.fabric=fabric;
+              if(next.baseText) next.text=composeText(next.baseText,next.condition,next.fabric,conditionOptions(next));
+            } else delete next.fabric;
+          } else delete next.fabric;
+          base.results[id]=next;
+        }
         base.locks[id]=!!locks[id]&&!!base.results[id]&&!base.results[id].covered&&!base.results[id].reserved;
       }
       // Upgrade the old weapon default once; preserve other custom percentages.
@@ -283,5 +235,5 @@
       if(base.structure==='onepiece') {base.results.top=covered();base.results.bottom=covered();base.locks.top=false;base.locks.bottom=false;}
     } catch (_) {} return base;
   }
-  const api={conditionOptions,setCondition,slots,initial,pool,pick,roll,fillFoundation,copyText,restore,setPick,randomizePicks,resetPicks,selectItem,syncPicks,syncPresentation,applyPicks,summaryText,detailLines}; root.Picker=api; if(typeof module!=='undefined') module.exports=api;
+  const api={conditionOptions,setCondition,setFabric,slots,initial,pool,pick,roll,fillFoundation,copyText,restore,selectItem,syncPresentation,composeText,usesFabric}; root.Picker=api; if(typeof module!=='undefined') module.exports=api;
 })(globalThis);

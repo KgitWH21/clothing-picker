@@ -1,100 +1,107 @@
 const assert=require('node:assert/strict');
-const P=require('./engine.js'), D=require('./data.js'), Details=require('./details.js');
+const P=require('./engine.js'), D=require('./data.js'), F=require('./fabrics.js');
 let checks=0;
 function test(name,fn){fn();checks++;console.log('PASS',name);}
-const requiredBras=['T-shirt','Balconette','Demi / half-cup','Plunge','Push-up','Bralette','Full-coverage','Wireless / soft-cup','Underwire','Unlined / sheer lace','Contour / molded-cup','Front-closure','Racerback','Convertible / multiway','Strapless','Longline','Bandeau','Bustier','Corset / basque','Minimizer','Sports','Nursing / maternity','Adhesive','Backless','Halter','Triangle','Shelf / cupless','Peekaboo / cutout','Vintage bullet / cone','Bodysuit / teddy','Sleep / leisure','Posture'];
-const requiredFabrics=['Cotton','Silk','Satin','Lace','Linen','Wool','Cashmere','Denim','Corduroy','Leather','Suede','Velvet','Jersey','Mesh','Nylon','Spandex','Flannel','Tweed','Chiffon','Organza','Tulle','Chambray','Canvas','Fleece','Microfiber','Modal','Rayon / viscose','Polyester','Ribbed knit','Twill','Poplin','Shearling','Brocade','Neoprene'];
+const requiredBras=['T-shirt bra','Balconette bra','Demi / half-cup bra','Plunge-cut bra','Push-up bra','Classic bralette','Full-coverage bra','Wireless / soft-cup bra','Underwire bra','Unlined / sheer lace bra','Contour / molded-cup bra','Front-closure bra','Racerback bra','Convertible / multiway bra','Strapless bra','Longline bra','Bandeau bra','Bustier','Corset / basque','Minimizer bra','Everyday sports bra','Nursing / maternity bra','Adhesive bra','Backless bra','Halter bra','Triangle bra','Shelf / cupless bra','Peekaboo / cutout bra','Vintage bullet / cone bra','Bodysuit / teddy','Sleep / leisure bra','Posture bra'];
+const requiredFabrics=['Cotton','Silk','Satin','Lace','Linen','Wool','Cashmere','Denim','Corduroy','Leather','Suede','Velvet','Jersey','Mesh','Nylon','Spandex','Flannel','Tweed','Chiffon','Microfiber','Fleece'];
+const names=(slot,presentation)=>P.pool(slot,{...P.initial().settings,presentation,mode:'wildcard'}).map(item=>item.name);
 
-test('all 32 bra types are selectable for female, neutral, and mixed presentations',()=>{
-  assert.equal(Details.bras.length,32);
-  assert.deepEqual(Details.bras.map(item=>item.label),requiredBras);
-  for(const presentation of ['f','n','any']) assert.equal(Details.options('bra',presentation).length,32);
-  assert.equal(Details.options('bra','m').length,0);
+test('female undergarment slots include all 32 bra types and the requested underwear and base layers',()=>{
+  const top=names('undergarmentTop','f'), bottom=names('undergarmentBottom','f');
+  assert.equal(requiredBras.length,32);
+  for(const name of requiredBras) assert.ok(top.includes(name),name);
+  for(const name of ['Chemise underlayer','Women\'s tank undershirt','Women\'s thermal base layer','Shelf-bra layering camisole','Full slip underdress','Half slip underskirt']) {
+    const slot=name==='Half slip underskirt'?'undergarmentBottom':'undergarmentTop';
+    assert.ok(names(slot,'f').includes(name),name);
+  }
+  for(const name of ['Full-coverage underwear briefs','Low-rise bikini panties','Hipster panties','Boyshort panties','Cheeky-cut panties','Thong underwear','G-string underwear','High-waisted underwear briefs','French-cut underwear briefs','Seamless underwear briefs']) assert.ok(bottom.includes(name),name);
+  assert.ok(!top.includes('Crew-neck undershirt'));
+  assert.ok(!bottom.includes('Classic fly-front briefs'));
 });
 
-test('underwear, base layers, fabrics, and styles cover male and female drafting lists',()=>{
-  const labels=(kind,presentation)=>Details.options(kind,presentation).map(item=>item.label);
-  for(const name of ['Briefs','Bikini','Hipster','Boyshorts','Cheeky','Thong','G-string','High-waisted','French cut / high-leg','Seamless']) assert.ok(labels('underwear','f').includes(name),name);
-  for(const name of ['Camisole','Chemise','Slip','Half-slip','Tank undershirt','Thermal base layer']) assert.ok(labels('baseLayer','f').includes(name),name);
-  for(const name of ['Briefs','Boxers','Boxer briefs','Trunks','Jockstrap','Bikini briefs','Thong','Compression shorts','Long johns / thermals']) assert.ok(labels('underwear','m').includes(name),name);
-  for(const name of ['Crew-neck undershirt','V-neck undershirt','Ribbed tank / A-shirt','Sleeveless undershirt','Compression undershirt']) assert.ok(labels('baseLayer','m').includes(name),name);
-  assert.ok(!labels('underwear','m').includes('G-string'));
-  assert.ok(!labels('baseLayer','m').includes('Camisole'));
-  assert.ok(!labels('underwear','f').includes('Jockstrap'));
-  for(const name of requiredFabrics) assert.ok(Details.fabrics.some(item=>item.label===name),name);
-  for(const name of ['Tailored','Fitted','Slim','Relaxed','Oversized','Boxy','Structured','Draped','A-line','Wrap','Bodycon','Pleated','Cropped','High-waisted','Low-rise','Belted','Layered','Asymmetrical','Minimalist','Classic','Vintage','Streetwear','Athletic','Workwear / utilitarian','Formal','Business casual','Bohemian','Gothic']) assert.ok(Details.styles.some(item=>item.label===name),name);
-  assert.ok(labels('style','f').includes('A-line'));
-  assert.ok(!labels('style','m').includes('A-line'));
-  assert.ok(labels('style','m').includes('Straight-cut'));
-  assert.ok(Details.search(Details.bras,'push').some(item=>item.label==='Push-up'));
-  assert.ok(Details.search(Details.fabrics,'viscose').some(item=>item.label==='Rayon / viscose'));
+test('male undergarment slots include undershirts, base layers, and underwear, and exclude female bras',()=>{
+  const top=names('undergarmentTop','m'), bottom=names('undergarmentBottom','m');
+  for(const name of ['Crew-neck undershirt','V-neck undershirt','Ribbed tank A-shirt','Sleeveless ribbed undershirt','Compression undershirt','Long-sleeved thermal undershirt']) assert.ok(top.includes(name),name);
+  for(const name of ['Classic fly-front briefs','Button-fly woven boxers','Mid-thigh boxer briefs','Square-cut underwear trunks','Athletic jockstrap','Bikini briefs','Men\'s thong underwear','Compression undershorts','Full-length thermal long johns']) assert.ok(bottom.includes(name),name);
+  assert.ok(!top.includes('Push-up bra'));
+  assert.ok(!bottom.includes('G-string underwear'));
+  for(const presentation of ['n','any']) {
+    const mixedTop=names('undergarmentTop',presentation), mixedBottom=names('undergarmentBottom',presentation);
+    assert.ok(mixedTop.includes('Push-up bra'));
+    assert.ok(mixedTop.includes('Crew-neck undershirt'));
+    assert.ok(mixedBottom.includes('G-string underwear'));
+    assert.ok(mixedBottom.includes('Boxer briefs')||mixedBottom.includes('Mid-thigh boxer briefs'));
+  }
 });
 
-test('manual picks lock, appear in summary and copy text, survive save, and reset cleanly',()=>{
+test('fabric catalog covers the requested drafting materials',()=>{
+  for(const name of requiredFabrics) assert.ok(F.fabrics.some(item=>item.label===name),name);
+  assert.equal(F.find('silk').label,'Silk');
+  assert.equal(F.find('fab-silk').id,'silk');
+  assert.equal(F.find('missing'),null);
+});
+
+test('per-slot fabric appears in the outfit text, copy, locks, rolls, and saved outfits',()=>{
   let s=P.roll(P.initial(),null,()=>0.3).state;
-  s.settings.presentation='f';
-  s=P.setPick(s,'bra','bra-pushup').state;
-  s=P.setPick(s,'underwear','uw-w-hipster').state;
-  s=P.setPick(s,'baseLayer','base-w-camisole').state;
-  s=P.setPick(s,'fabric','fab-silk').state;
-  s=P.setPick(s,'style','sty-wrap').state;
-  assert.equal(s.pickLocks.bra,true);
-  assert.equal(D.items.find(item=>item.id===s.results.undergarmentTop.id).name,'Push-up bra');
-  assert.equal(D.items.find(item=>item.id===s.results.undergarmentBottom.id).name,'Hipster panties');
-  assert.match(P.summaryText(s),/Bra: Push-up/);
-  const text=P.copyText(s);
-  for(const line of ['Bra: Push-up','Underwear: Hipster','Base layer: Camisole','Fabric: Silk','Style: Wrap']) assert.ok(text.includes(line),line);
-  const kept=JSON.parse(JSON.stringify(s.picks));
+  s.settings.condition=false;s.settings.presentation='f';s.settings.structure='separates';
+  s=P.roll(s,null,()=>0.3).state;
+  const pushup=D.items.find(item=>item.name==='Push-up bra');
+  s=P.selectItem(s,'undergarmentTop',pushup.id,()=>0.2).state;
+  s=P.setCondition(s,'undergarmentTop','brand_new').state;
+  s=P.setFabric(s,'undergarmentTop','silk').state;
+  assert.equal(s.results.undergarmentTop.fabric,'silk');
+  assert.match(s.results.undergarmentTop.text,/Push-up bra — brand new, silk/);
+  assert.ok(P.copyText(s).includes('Undergarment top: '+s.results.undergarmentTop.text));
+  s.locks.undergarmentTop=true;
+  assert.ok(P.setFabric(s,'undergarmentTop','cotton').error);
+  const locked=s.results.undergarmentTop;
   s=P.roll(s,null,()=>0.8).state;
-  assert.deepEqual(s.picks,kept);
+  assert.deepEqual(s.results.undergarmentTop,locked);
   const saved=P.restore(JSON.stringify(s));
-  assert.deepEqual(saved.picks,s.picks);
-  assert.equal(saved.pickLocks.fabric,true);
-  s=P.resetPicks(s);
-  assert.equal(P.summaryText(s),'No details selected.');
-  assert.ok(!P.copyText(s).includes('Fabric:'));
-  s.settings.omitEmpty=false;
-  assert.ok(P.copyText(s).includes('Fabric: None'));
+  assert.equal(saved.results.undergarmentTop.fabric,'silk');
+  assert.equal(saved.results.undergarmentTop.text,locked.text);
+  s.locks.undergarmentTop=false;
+  s=P.setFabric(s,'undergarmentTop',null).state;
+  assert.equal(s.results.undergarmentTop.fabric,undefined);
+  assert.ok(!s.results.undergarmentTop.text.includes('silk'));
+  s=P.roll(s,'top',()=>0.4).state;
+  assert.equal(s.results.top.fabric,undefined);
 });
 
-test('randomize details respects gender, locks, and male bra omission',()=>{
-  let s=P.initial();s.settings.presentation='m';
-  P.randomizePicks(s,()=>0.2,false);
-  assert.equal(s.picks.bra,null);
-  assert.ok(Details.options('underwear','m').some(item=>item.id===s.picks.underwear));
-  assert.ok(Details.options('baseLayer','m').some(item=>item.id===s.picks.baseLayer));
-  s=P.setPick(s,'fabric','fab-wool').state;
-  const fabric=s.picks.fabric;
-  P.randomizePicks(s,()=>0.9,true);
-  assert.equal(s.picks.fabric,fabric);
-  s.settings.presentation='f';P.syncPresentation(s);
-  assert.equal(s.picks.underwear,null);
-  s.settings.presentation='f';s=P.roll(s,null,()=>0.2).state;
-  s=P.setPick(s,'bra','bra-pushup').state;
-  s.settings.presentation='m';P.syncPresentation(s,()=>0.4);
-  assert.equal(s.picks.bra,null);
+test('gender switching updates unlocked undergarment slots and keeps locked matches out of the wrong list',()=>{
+  let s=P.roll(P.initial(),null,()=>0.3).state;
+  s.settings.presentation='f';s.settings.condition=false;
+  s=P.selectItem(s,'undergarmentTop',D.items.find(item=>item.name==='Push-up bra').id,()=>0.2).state;
+  s=P.selectItem(s,'undergarmentBottom',D.items.find(item=>item.name==='Hipster panties').id,()=>0.2).state;
+  s.settings.presentation='m';
+  P.syncPresentation(s,()=>0.4);
   const maleTop=D.items.find(item=>item.id===s.results.undergarmentTop.id);
+  const maleBottom=D.items.find(item=>item.id===s.results.undergarmentBottom.id);
   assert.ok(!maleTop||maleTop.presentations.includes('m')||maleTop.presentations.includes('shared')||s.results.undergarmentTop.empty);
   assert.notEqual(maleTop?.name,'Push-up bra');
+  assert.notEqual(maleBottom?.name,'Hipster panties');
   s.settings.presentation='f';
-  P.randomizePicks(s,()=>0.1,false);
-  assert.ok(Details.bras.some(item=>item.id===s.picks.bra));
+  s=P.selectItem(s,'undergarmentTop',D.items.find(item=>item.name==='Balconette bra').id,()=>0.2).state;
+  s.locks.undergarmentTop=true;
+  s.settings.presentation='m';
+  P.syncPresentation(s,()=>0.4);
+  assert.equal(D.items.find(item=>item.id===s.results.undergarmentTop.id).name,'Balconette bra');
 });
 
-test('garment picking applies a matching item and keeps covered-slot rules',()=>{
+test('older saves without fabric still restore, and version 6 draft fabric migrates onto clothing slots',()=>{
   let s=P.roll(P.initial(),null,()=>0.3).state;
-  s.settings.structure='separates';s.settings.presentation='f';s.settings.condition=false;
-  s=P.roll(s,null,()=>0.3).state;
-  const top=P.pool('top',s.settings).find(item=>item.name==='Wrap top')||P.pool('top',s.settings)[0];
-  let outcome=P.selectItem(s,'top',top.id,()=>0.2);
-  assert.equal(outcome.error,'');assert.equal(outcome.state.results.top.id,top.id);
-  s=outcome.state;s.locks.top=true;
-  assert.ok(P.selectItem(s,'top',top.id).error);
-  const teddy=D.items.find(item=>item.name==='Bodysuit / teddy');
-  s.locks.top=false;s.settings.presentation='f';
-  outcome=P.selectItem(s,'undergarmentTop',teddy.id,()=>0.2);
-  assert.equal(outcome.error,'');assert.equal(outcome.state.results.undergarmentBottom.covered,true);
-  assert.ok(P.copyText(outcome.state).includes('Bodysuit / teddy'));
+  const plain=JSON.parse(JSON.stringify(s));
+  delete plain.version;
+  const restored=P.restore(JSON.stringify(plain));
+  assert.equal(restored.results.top.fabric,undefined);
+  assert.equal(restored.results.top.text,s.results.top.text);
+  const legacy=JSON.parse(JSON.stringify(s));
+  legacy.version=6;
+  legacy.picks={bra:'bra-pushup',fabric:'fab-wool',style:'sty-wrap'};
+  const migrated=P.restore(JSON.stringify(legacy));
+  assert.equal(migrated.picks,undefined);
+  if(!migrated.results.top.empty) assert.equal(migrated.results.top.fabric,'wool');
+  assert.equal(migrated.results.hairstyle.fabric,undefined);
 });
 
 test('canonical foundation names remain unique and rollable',()=>{
@@ -108,4 +115,4 @@ test('canonical foundation names remain unique and rollable',()=>{
   assert.ok(!male.some(item=>item.name==='Push-up bra'));
 });
 
-console.log(`${checks} draft-detail checks passed.`);
+console.log(`${checks} integrated undergarment and fabric checks passed.`);
