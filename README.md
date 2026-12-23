@@ -1,6 +1,6 @@
 # Character Wardrobe Picker
 
-A text-only writing tool with 2,048 distinct base details, including 316 hairstyles, 332 headwear entries, 479 tops, 523 bottoms, and 150 undergarments, plus 94 weapons / social advantages (58 physical weapons and 36 metaphorical advantages). No dependencies, build step, third-party requests, or accounts. Install it on a phone and use it offline after the first online load.
+A text-only writing tool with 2,089 distinct base details, including 316 hairstyles, 332 headwear entries, 479 tops, 523 bottoms, and 191 undergarments, plus 94 weapons / social advantages (58 physical weapons and 36 metaphorical advantages). No dependencies, build step, third-party requests, or accounts. Install it on a phone and use it offline after the first online load.
 
 ## Open it
 
@@ -27,7 +27,9 @@ Choose an occasion, presentation, picking mode, and outfit structure, then **Rol
 
 Each slot has a reroll, a lock, and an empty probability. `0%` always picks a matching item; `100%` always picks None (Unspecified for hair). Bald and shaved heads are deliberate choices. Locks preserve the exact text, including its descriptors, even after filters change. Individual top/bottom rerolls keep the existing separates structure.
 
-**Undergarment top**, **Undergarment bottom**, and **Hosiery** have separate rows in Head to toe below One-piece garment. The same 150 foundation-layer entries are distributed across 42 tops (including seven full sets/full-body pieces), 83 bottoms, and 25 hosiery choices. Bras, bralettes, camisoles, and undershirts belong in Top; briefs, boxers, slips, and open-bust shapewear belong in Bottom. Stockings, tights, and socks have their own row, so a bra, panties, and hosiery can appear together. Both men and women have separate upper and lower options; Neutral and Any / mixed include all eligible entries.
+Use **Draft details** to pick a garment, undergarment, fabric, and style while you draft. Filter the lists, switch Garments / Undergarments / Fabrics / Styles, and use Gender to show male, female, or mixed options. Women's lists include all 32 bra types plus underwear and base layers. Men's lists include underwear and undershirts. **Randomize details** fills unlocked picks; **Reset details** clears them. Selected details appear in the summary and in Copy outfit / Export outfit. Roll outfit refreshes unlocked details and keeps locked ones.
+
+**Undergarment top**, **Undergarment bottom**, and **Hosiery** have separate rows in Head to toe below One-piece garment. The foundation-layer entries are distributed across 79 tops (including full sets/full-body pieces), 87 bottoms, and 25 hosiery choices. Bras, bralettes, camisoles, and undershirts belong in Top; briefs, boxers, slips, and open-bust shapewear belong in Bottom. Stockings, tights, and socks have their own row, so a bra, panties, and hosiery can appear together. Both men and women have separate upper and lower options; Neutral and Any / mixed include all eligible entries.
 
 Choose **Underwear category → All categories, Modern, or Comedy** in Outfit settings. It filters only the two underwear rows in both picking modes. Hosiery draws independently from its 25 choices. Modern retains the original 100 entries, and Comedy retains its 25 entries. Women's pools include more bra and hosiery styles; shared comedy and sock entries remain available for all genders. Locked results stay as selected until unlocked and rerolled.
 
@@ -68,6 +70,7 @@ The tops collection includes Japanese separates and contemporary styles, plus in
 Headwear spans everyday hats, cultural and religious coverings, professional uniforms, safety and sports equipment, sleep caps, historical designs, and fantasy regalia. Shared entries match every gender option; `m n` and `f n` entries also match Neutral. Occasion tags keep specialist pieces in relevant pools; Wildcard opens all occasions. These are broad writing prompts, not a claim that a hairstyle or hat can only be worn by one gender.
 
 - `data.js`: clothing, hairstyles, accessories, colors, and per-item condition metadata.
+- `details.js`: selectable bra types, underwear, base layers, fabrics, and styles.
 - `conditions.js`: condition vocabulary, severity ordering, material profiles, and construction rules.
 - `weapons.js`: separate physical and metaphorical lists.
 - `weapon-conditions.js`: independent weapon/advantage status catalog and compatibility traits.
@@ -115,6 +118,12 @@ Engine checks cover the collection, every occasion/presentation/slot combination
 Condition tests cover all garment metadata, material/feature exclusions, manual edits, random generation, color preservation, locks, copying, old saves, and persistence.
 
 Foundation-layer tests cover independent bra/bottom/hosiery rolls, every full set and its covered-slot controls, lock conflicts, releasing covered bottoms, and migration of every one of the 150 legacy entries without changing saved descriptions.
+
+```sh
+node test-details.js
+```
+
+Draft-detail checks cover all 32 bra types, male and female underwear and base layers, fabrics, styles, garment picking, copy/export text, randomize, reset, locks, and saved outfits.
 
 Weapon-condition checks verify all 125 distinct statuses are reachable and separate from clothing, compatibility across all 94 entries, manual edits and locks, random rolls across every mode/era, copied explanations, saved results, and migration of the higher default roll chance.
 

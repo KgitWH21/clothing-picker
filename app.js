@@ -5,9 +5,12 @@
   try {state=P.restore(localStorage.getItem(key));} catch (_) {storage=false;}
   const incoming=PickerPrefill.apply(state,globalThis.location?.search||'');
   state=incoming.state;
+  P.syncPicks(state);
   if(!Object.keys(state.results).length) state=P.roll(state).state;
   else state=P.fillFoundation(state);
   const rows={};
+  const Details=DetailData;
+  let detailTab='undergarments';
   function notify(message,error=false) {$('status').textContent=message;$('status').classList.toggle('error',error);}
   function save() {
     try {localStorage.setItem(key,JSON.stringify(state));} catch (_) {storage=false;}
@@ -39,7 +42,51 @@
     $('onepieceChance').disabled=state.settings.structure!=='auto';
     $('structureBadge').textContent=state.structure==='onepiece'?'ONE-PIECE OUTFIT':'SEPARATES';
     if(!$('copyFallback').hidden) $('copyText').value=P.copyText(state);
+    renderDetails();
     save();
+  }
+  function pill(label,pressed,onClick) {
+    const button=document.createElement('button');button.type='button';button.textContent=label;
+    button.setAttribute('aria-pressed',String(!!pressed));button.addEventListener('click',onClick);return button;
+  }
+  function renderDetails() {
+    const groups=$('detailGroups'), query=$('detailFilter').value||'';
+    groups.replaceChildren();
+    $('garmentSlotWrap').hidden=detailTab!=='garments';
+    for(const [id,tab] of [['tabGarments','garments'],['tabUndergarments','undergarments'],['tabFabrics','fabrics'],['tabStyles','styles']]) $(id).setAttribute('aria-selected',String(detailTab===tab));
+    if(detailTab==='garments') {
+      const slot=$('garmentSlot').value||'top';
+      const list=P.pool(slot,state.settings).filter(item=>!query||item.name.toLowerCase().includes(query.toLowerCase()));
+      const wrap=document.createElement('div');wrap.className='detail-scroll';
+      const pills=document.createElement('div');pills.className='pills';
+      for(const item of list) pills.append(pill(item.name,state.results[slot]?.id===item.id,()=>{
+        const outcome=P.selectItem(state,slot,item.id);state=outcome.state;render();notify(outcome.error||(item.name+' selected.'),!!outcome.error);
+      }));
+      wrap.append(pills);groups.append(wrap);
+      if(!list.length) {const empty=document.createElement('p');empty.className='detail-empty';empty.textContent=query?'No matching garments.':'No garments for these filters.';groups.append(empty);}
+    } else {
+      const kinds=detailTab==='undergarments'?['bra','underwear','baseLayer']:detailTab==='fabrics'?['fabric']:['style'];
+      let shown=0;
+      for(const kind of kinds) {
+        const options=Details.search(Details.options(kind,state.settings.presentation),query);
+        const byGroup={};
+        for(const option of options) (byGroup[option.group]||=[]).push(option);
+        for(const [group,items] of Object.entries(byGroup)) {
+          const section=document.createElement('div');section.className='detail-group';
+          const heading=document.createElement('h3');heading.textContent=Details.groups[group];
+          const pills=document.createElement('div');pills.className='pills';
+          pills.append(pill('None',!state.picks[kind],()=>{state=P.setPick(state,kind,null).state;render();notify(Details.pickSlots.find(x=>x[0]===kind)[1]+' cleared.');}));
+          for(const item of items) pills.append(pill(item.label,state.picks[kind]===item.id,()=>{
+            const outcome=P.setPick(state,kind,item.id);state=outcome.state;render();notify(outcome.error||(item.label+' selected.'),!!outcome.error);
+          }));
+          section.append(heading,pills);groups.append(section);shown+=items.length;
+        }
+      }
+      if(!shown) {const empty=document.createElement('p');empty.className='detail-empty';empty.textContent=query?'No matching options.':'No options for this gender.';groups.append(empty);}
+    }
+    $('detailSummary').textContent=P.summaryText(state);
+    const locked=Details.pickSlots.filter(([key])=>state.pickLocks[key]).length;
+    $('detailLockBadge').textContent=locked?locked+' locked':'';
   }
   function roll(target=null) {const outcome=P.roll(state,target);state=outcome.state;render();notify(outcome.error||(target?'Detail rerolled.':'Outfit rolled. Locked details kept.'),!!outcome.error);}
   for(const [id,label] of P.slots) {
@@ -82,6 +129,7 @@
           for(const slot of state.results.weapon?.conflictSlots||[]) if(!state.locks[slot]) state.results[slot]={text:'Included in weapon / advantage',empty:true,reserved:true};
         } else for(const [slot] of P.slots) if(state.results[slot]?.reserved) state.results[slot]={text:'None',empty:true};
       }
+      if(id==='presentation') P.syncPresentation(state);
       render();
       let message='Settings updated. Roll to apply; locked results stay unchanged.';
       if(id==='structure') {
@@ -93,7 +141,25 @@
     });
   }
   $('roll').addEventListener('click',()=>roll());
-  $('unlock').addEventListener('click',()=>{state.locks={};render();notify('All details unlocked.');});
+  $('unlock').addEventListener('click',()=>{state.locks={};state.pickLocks={};render();notify('All details unlocked.');});
+  $('resetDetails').addEventListener('click',()=>{state=P.resetPicks(state);render();notify('Details reset.');});
+  $('randomizeDetails').addEventListener('click',()=>{P.randomizePicks(state,Math.random,true);render();notify('Unlocked details randomized.');});
+  for(const [id,tab] of [['tabGarments','garments'],['tabUndergarments','undergarments'],['tabFabrics','fabrics'],['tabStyles','styles']]) $(id).addEventListener('click',()=>{detailTab=tab;renderDetails();});
+  $('detailFilter').addEventListener('input',()=>renderDetails());
+  $('garmentSlot').addEventListener('change',()=>renderDetails());
+  $('exportOutfit').addEventListener('click',()=>{
+    const text=P.copyText(state);
+    try {
+      const blob=new Blob([text],{type:'text/plain'});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download='outfit.txt';
+      document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+      notify('Outfit exported as plain text.');
+    } catch (_) {
+      $('copyFallback').hidden=false;$('copyText').value=text;$('copyText').focus();$('copyText').select();
+      notify('Export unavailable. Your outfit is selected below; use Copy or Ctrl/Cmd+C.');
+    }
+  });
   $('copy').addEventListener('click',async()=>{
     const text=P.copyText(state);
     try {if(!navigator.clipboard?.writeText) throw new Error('unavailable');await navigator.clipboard.writeText(text);notify('Outfit copied as plain text.');}
