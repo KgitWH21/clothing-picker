@@ -20,7 +20,7 @@ function app({failStorage=false, clipboard=false, saved=null}={}){
  const context=vm.createContext({document, navigator:{clipboard:clipboard?{async writeText(t){writes.push(t);}}:undefined},URLSearchParams,localStorage:{getItem(){if(failStorage)throw Error();return stored;},setItem(k,v){if(failStorage)throw Error();stored=v;}},console});
  // Keep initial Auto structure in separates so the top-lock scenario is stable.
  vm.runInContext('Math.random = () => 0.3;',context);
- for(const file of ['conditions.js','data.js','weapons.js','weapon-conditions.js','engine.js','prefill.js','app.js']) vm.runInContext(readFileSync(file,'utf8'),context);
+ for(const file of ['conditions.js','data.js','details.js','weapons.js','weapon-conditions.js','engine.js','prefill.js','app.js']) vm.runInContext(readFileSync(file,'utf8'),context);
  return {elements,writes,stored:()=>stored};
 }
 (async()=>{
@@ -108,5 +108,48 @@ function app({failStorage=false, clipboard=false, saved=null}={}){
  assert.equal(fullBottom.children[3].children[0].disabled,true);assert.equal(fullBottom.children[3].children[1].disabled,true);assert.equal(fullBottom.children[1].children[1].children[0].disabled,true);
  full.elements.slots.children[6].children[3].children[0].fire('click');assert.equal(fullBottom.children[3].children[0].disabled,false);
  console.log('PASS UI foundation layers: migration, three independent rows, conditions, locks, copying, gender/category filters, full-set coverage and release.');
+ const details=app({clipboard:true});
+ const detailsData=require('./details.js');
+ assert.equal(detailsData.bras.length,32);
+ details.elements.presentation.value='f';details.elements.presentation.fire('change');
+ details.elements.tabUndergarments.fire('click');
+ const braButtons=details.elements.detailGroups.children.flatMap(group=>group.children[1]?.children||[]);
+ assert.ok(braButtons.some(button=>button.textContent==='Push-up'));
+ assert.equal(braButtons.filter(button=>detailsData.bras.some(item=>item.label===button.textContent)).length,32);
+ const pushup=braButtons.find(button=>button.textContent==='Push-up');pushup.fire('click');
+ assert.equal(JSON.parse(details.stored()).picks.bra,'bra-pushup');
+ assert.ok(JSON.parse(details.stored()).results.undergarmentTop.text.includes('Push-up bra'));
+ details.elements.tabFabrics.fire('click');
+ const fabricButtons=details.elements.detailGroups.children.flatMap(group=>group.children[1]?.children||[]);
+ assert.ok(fabricButtons.some(button=>button.textContent==='Silk'));
+ fabricButtons.find(button=>button.textContent==='Silk').fire('click');
+ details.elements.tabStyles.fire('click');
+ const styleButtons=details.elements.detailGroups.children.flatMap(group=>group.children[1]?.children||[]);
+ assert.ok(styleButtons.some(button=>button.textContent==='Wrap'));
+ styleButtons.find(button=>button.textContent==='Wrap').fire('click');
+ details.elements.detailFilter.value='push';details.elements.detailFilter.fire('input');
+ details.elements.tabUndergarments.fire('click');
+ await details.elements.copy.fire('click');
+ assert.ok(details.writes.at(-1).includes('Bra: Push-up'));
+ assert.ok(details.writes.at(-1).includes('Fabric: Silk'));
+ assert.ok(details.writes.at(-1).includes('Style: Wrap'));
+ assert.match(details.elements.detailSummary.textContent,/Push-up/);
+ details.elements.roll.fire('click');
+ assert.equal(JSON.parse(details.stored()).picks.bra,'bra-pushup');
+ details.elements.resetDetails.fire('click');
+ assert.equal(JSON.parse(details.stored()).picks.bra,null);
+ details.elements.randomizeDetails.fire('click');
+ assert.ok(JSON.parse(details.stored()).picks.fabric);
+ details.elements.tabGarments.fire('click');details.elements.garmentSlot.value='top';details.elements.detailFilter.value='Wrap top';details.elements.detailFilter.fire('input');
+ const garmentButtons=details.elements.detailGroups.children[0].children[0].children;
+ const wrap=garmentButtons.find(button=>button.textContent==='Wrap top');
+ assert.ok(wrap);wrap.fire('click');
+ assert.ok(JSON.parse(details.stored()).results.top.text.includes('Wrap top'));
+ details.elements.presentation.value='m';details.elements.presentation.fire('change');
+ details.elements.tabUndergarments.fire('click');details.elements.detailFilter.value='';details.elements.detailFilter.fire('input');
+ const maleButtons=details.elements.detailGroups.children.flatMap(group=>group.children[1]?.children||[]);
+ assert.ok(maleButtons.some(button=>button.textContent==='Boxer briefs'));
+ assert.ok(!maleButtons.some(button=>button.textContent==='Push-up'));
+ console.log('PASS UI draft details: 32 bra types, fabrics, styles, filter, copy, roll locks, reset, randomize, male lists, garment pick.');
  console.log('PASS UI event wiring: initial results, clipboard success/fallback, locks, reload, weapons, unlock all, storage failure.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

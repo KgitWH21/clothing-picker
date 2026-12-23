@@ -14,9 +14,9 @@ function select(state,name) {
 let checks=0;
 function test(name,fn){fn();checks++;console.log('PASS',name);}
 
-test('all 150 entries retain IDs and occupy appropriate top, bottom, or hosiery slots',()=>{
- assert.equal(catalog.length,150);
- for(const [index,i] of catalog.entries()) assert.equal(i.id,'undergarments-'+(1898+index));
+test('original 150 entries retain IDs and occupy appropriate top, bottom, or hosiery slots',()=>{
+ assert.equal(catalog.length,191);
+ for(const [index,i] of catalog.slice(0,150).entries()) assert.equal(i.id,'undergarments-'+(1898+index));
  for(const name of ['Crew-neck undershirt','Underwired balconette bra','Bra with detachable emergency confetti pouches']) assert.equal(item(name).slot,'undergarmentTop');
  for(const name of ['Classic fly-front briefs','Low-rise bikini panties','Open-bust shaping bodysuit']) assert.equal(item(name).slot,'undergarmentBottom');
  for(const name of ['Fishnet pantyhose','Ankle-length liner socks']) assert.equal(item(name).slot,'hosiery');
@@ -32,7 +32,7 @@ test('a bra, underwear bottom, and hosiery can coexist and reroll independently 
 });
 
 test('every full set covers the bottom, rejects edits and rerolls there, and releases it on a separate top or None',()=>{
- const sets=catalog.filter(i=>i.covers?.includes('undergarmentBottom'));assert.equal(sets.length,7);
+ const sets=catalog.filter(i=>i.covers?.includes('undergarmentBottom'));assert.equal(sets.length,8);
  for(const full of sets) {
    let s=P.roll(P.initial(),null,()=>0.3).state;s=select(s,full.name);
    assert.equal(s.results.undergarmentBottom.coveredBy,'undergarmentTop');

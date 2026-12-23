@@ -370,6 +370,19 @@
     if (fullUnderwear.has(item.name)) item.covers = ['undergarmentBottom'];
   }
 
+  // Canonical draft types appended after the original 150 foundation IDs.
+  const addFoundation = (slot, presentations, names, covers = false) => names.split('|').forEach(name => {
+    const item = {id: `undergarments-${items.length}`, name, slot, occasions: ['all'], presentations: presentations.split(' '), material: '', collections: [], undergarmentCategory: 'modern'};
+    if (covers) item.covers = ['undergarmentBottom'];
+    items.push(item);
+  });
+  addFoundation('undergarmentTop', 'f n', 'T-shirt bra|Balconette bra|Demi / half-cup bra|Plunge-cut bra|Push-up bra|Classic bralette|Full-coverage bra|Wireless / soft-cup bra|Underwire bra|Unlined / sheer lace bra|Contour / molded-cup bra|Front-closure bra|Racerback bra|Convertible / multiway bra|Strapless bra|Longline bra|Bandeau bra|Bustier|Corset / basque|Minimizer bra|Everyday sports bra|Nursing / maternity bra|Adhesive bra|Backless bra|Halter bra|Triangle bra|Shelf / cupless bra|Peekaboo / cutout bra|Vintage bullet / cone bra|Sleep / leisure bra|Posture bra');
+  addFoundation('undergarmentTop', 'f n', 'Bodysuit / teddy', true);
+  addFoundation('undergarmentTop', 'f n', 'Chemise underlayer|Women\'s tank undershirt|Women\'s thermal base layer');
+  addFoundation('undergarmentBottom', 'f n', 'G-string underwear|Seamless underwear briefs');
+  addFoundation('undergarmentBottom', 'm n', 'Bikini briefs|Men\'s thong underwear');
+  addFoundation('undergarmentTop', 'm n', 'Ribbed tank A-shirt|Compression undershirt');
+
   // Conditions are metadata on each item, independent of its garment name.
   const conditionData = root.ConditionData || require('./conditions.js');
   for (const item of items) Object.assign(item, conditionData.classify(item));
